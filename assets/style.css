@@ -254,6 +254,7 @@ h1 {
 /* ---------- sections ---------- */
 
 .section {
+  scroll-margin-top: 72px;
   max-width: var(--max);
   margin: 0 auto;
   padding: clamp(56px, 8vw, 96px) clamp(20px, 4vw, 48px);
