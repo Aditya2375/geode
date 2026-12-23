@@ -1,0 +1,24 @@
+{
+  "files": {
+    "src/keccak.js": {
+      "lines": 174
+    },
+    "src/kpke.js": {
+      "lines": 171
+    },
+    "src/lattice.js": {
+      "lines": 238
+    },
+    "src/mlkem.js": {
+      "lines": 167
+    },
+    "src/poly.js": {
+      "lines": 234
+    },
+    "src/random.js": {
+      "lines": 10
+    }
+  },
+  "total": 994,
+  "testFiles": 5
+}

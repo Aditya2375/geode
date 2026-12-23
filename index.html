@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GEODE — ML-KEM from scratch, and the lattice underneath</title>
+<meta name="description" content="ML-KEM (FIPS 203) implemented from scratch in JavaScript, checked against the NIST ACVP vectors, with a lattice lab that measures how far the classic attack gets.">
+<meta name="color-scheme" content="light">
+<link rel="stylesheet" href="./assets/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f1eee5'/%3E%3Cg stroke='%2316150f' stroke-width='1'%3E%3Cpath d='M4 26 L12 6 L28 10 L20 30 Z' fill='none'/%3E%3Ccircle cx='12' cy='6' r='1.6' fill='%2316150f'/%3E%3Ccircle cx='28' cy='10' r='1.6' fill='%2316150f'/%3E%3Ccircle cx='4' cy='26' r='1.6' fill='%23a6391b'/%3E%3C/g%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <a class="mark" href="#top">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 26 L12 6 L28 10 L20 30 Z" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="12" cy="6" r="1.8" fill="currentColor"/><circle cx="28" cy="10" r="1.8" fill="currentColor"/><circle cx="4" cy="26" r="1.8" fill="currentColor"/></svg>
+    <span>GEODE</span>
+  </a>
+  <nav class="nav" aria-label="Sections">
+    <a href="#handshake">Handshake</a>
+    <a href="#vectors">Vectors</a>
+    <a href="#lattice">Lattice</a>
+    <a href="#build">Build</a>
+  </nav>
+  <a class="pill" href="https://github.com/Aditya2375/geode">Source<span class="pill-dot" aria-hidden="true"></span></a>
+</header>
+
+<main id="main">
+
+<section class="hero" id="top">
+  <div class="hero-copy">
+    <p class="kicker">FIPS 203 · ML-KEM · 1024 coefficients</p>
+    <h1>A thousand-dimensional lattice, and the key exchange built on it.</h1>
+    <p class="lede">GEODE is ML-KEM written from scratch in JavaScript. Keccak, the number-theoretic transform, the noise sampling, encapsulation, decapsulation, the input checks. No dependencies, no build step, no crypto library underneath. The same files run in Node and in this page.</p>
+    <div class="hero-actions">
+      <a class="button" href="#vectors">Run the NIST vectors</a>
+      <a class="quiet-link" href="#lattice">See the attack fail</a>
+    </div>
+  </div>
+  <div class="hero-figure">
+    <canvas id="hero-canvas" width="640" height="560" aria-label="A two-dimensional lattice with its basis vectors and a noisy target point"></canvas>
+    <p class="figure-note"><span class="mono">fig. 1</span> A lattice in two dimensions, its basis, and a target with error added. In 1024 dimensions the picture is impossible to draw and the arithmetic is the same.</p>
+  </div>
+  <dl class="stats">
+    <div>
+      <dt>Secret</dt>
+      <dd><span class="num" data-count="1024">1024</span> <span class="unit">coefficients</span></dd>
+    </div>
+    <div>
+      <dt>Ciphertext</dt>
+      <dd><span class="num" data-count="1568">1568</span> <span class="unit">bytes</span></dd>
+    </div>
+    <div>
+      <dt>Decapsulation</dt>
+      <dd><span class="num" id="hero-decaps">—</span> <span class="unit">ms, this device</span></dd>
+    </div>
+  </dl>
+</section>
+
+<section class="section" id="handshake">
+  <div class="section-head">
+    <p class="label">01 / Handshake</p>
+    <h2>Two parties, one 32-byte secret, no round trip to agree on it.</h2>
+  </div>
+  <div class="two-col">
+    <div class="prose">
+      <p>Alice generates a key pair. The encapsulation key goes to Bob. Bob picks 32 random bytes, runs them through the scheme against that key, and gets back a ciphertext and a shared secret. Alice runs the ciphertext through her decapsulation key and lands on the same 32 bytes.</p>
+      <p>The ciphertext is 1568 bytes at ML-KEM-1024 and the decapsulation key is 3168. Every byte below is produced by the code in <code>src/</code> on the machine you are reading this on, not copied from a fixture.</p>
+      <p>If the ciphertext is altered, decapsulation does not fail. It returns a different secret, derived from a random value stored in the private key, so an attacker learns nothing from whether it worked.</p>
+    </div>
+    <div class="panel" id="handshake-panel">
+      <div class="panel-bar">
+        <span class="mono">ML-KEM-1024</span>
+        <label class="toggle"><input type="checkbox" id="tamper"> tamper with the ciphertext</label>
+      </div>
+      <ol class="steps" id="handshake-steps">
+        <li data-step="keygen">
+          <div class="step-head"><span class="step-index">1</span> Alice generates a key pair</div>
+          <dl class="kv">
+            <dt>encapsulation key</dt><dd data-out="ek">—</dd>
+            <dt>decapsulation key</dt><dd data-out="dk">—</dd>
+          </dl>
+        </li>
+        <li data-step="encaps">
+          <div class="step-head"><span class="step-index">2</span> Bob encapsulates</div>
+          <dl class="kv">
+            <dt>ciphertext</dt><dd data-out="ct">—</dd>
+            <dt>Bob's secret</dt><dd data-out="k-bob">—</dd>
+          </dl>
+        </li>
+        <li data-step="decaps">
+          <div class="step-head"><span class="step-index">3</span> Alice decapsulates</div>
+          <dl class="kv">
+            <dt>Alice's secret</dt><dd data-out="k-alice">—</dd>
+          </dl>
+        </li>
+      </ol>
+      <div class="panel-foot">
+        <button class="button" id="run-handshake">Run it</button>
+        <span class="verdict" id="handshake-verdict" role="status" aria-live="polite"></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="vectors">
+  <div class="section-head">
+    <p class="label">02 / Vectors</p>
+    <h2>It has to match NIST byte for byte, or none of the rest counts.</h2>
+  </div>
+  <div class="two-col">
+    <div class="prose">
+      <p>NIST publishes test vectors for FIPS 203 through the ACVP programme: fixed seeds in, encapsulation keys, decapsulation keys, ciphertexts and shared secrets out. There are 240 cases across the three parameter sets, including malformed keys that have to be rejected.</p>
+      <p>The full set runs with <code>npm run kat</code>. This page runs 138 of them in the browser on the same modules that ship in the repository, so you can watch them pass rather than take a screenshot's word for it.</p>
+      <p class="fine">Vectors: usnistgov/ACVP-Server, <span class="mono">gen-val/json-files</span>, kept verbatim in <span class="mono">test-vectors/acvp</span>.</p>
+    </div>
+    <div class="panel">
+      <div class="panel-bar">
+        <span class="mono">ACVP · FIPS 203</span>
+        <span class="mono" id="vector-clock">idle</span>
+      </div>
+      <div class="vector-run">
+        <button class="button" id="run-vectors">Run the vectors</button>
+        <div class="bar"><span id="vector-progress"></span></div>
+      </div>
+      <table class="vector-table" id="vector-table">
+        <thead><tr><th>Group</th><th>512</th><th>768</th><th>1024</th></tr></thead>
+        <tbody>
+          <tr data-group="keyGen"><th>key generation</th><td>—</td><td>—</td><td>—</td></tr>
+          <tr data-group="encapsulation"><th>encapsulation</th><td>—</td><td>—</td><td>—</td></tr>
+          <tr data-group="decapsulation"><th>decapsulation</th><td>—</td><td>—</td><td>—</td></tr>
+          <tr data-group="encapsulationKeyCheck"><th>key rejection</th><td>—</td><td>—</td><td>—</td></tr>
+          <tr data-group="decapsulationKeyCheck"><th>private key check</th><td>—</td><td>—</td><td>—</td></tr>
+        </tbody>
+      </table>
+      <p class="verdict" id="vector-verdict" role="status" aria-live="polite"></p>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="lattice">
+  <div class="section-head">
+    <p class="label">03 / Lattice</p>
+    <h2>Why 1024, measured rather than asserted.</h2>
+  </div>
+  <div class="two-col wide-right">
+    <div class="prose">
+      <p>Break the key exchange and you are left with this: find a short vector in a lattice whose dimension is the number of secret coefficients. Here that is 1024, spread over four polynomials of 256.</p>
+      <p>The lab below builds a smaller instance of the same problem, runs LLL, the classic reduction, and tries to read the secret back out of the reduced basis. Everything on the chart is timed in your browser.</p>
+      <p>LLL walks straight through small instances. At 24 unknowns it stops finding the vector and the reduced basis stays as long as the modulus itself. ML-KEM-1024 sits at 1024 unknowns with a modulus of 3329, and the reduction that would be needed there does not fit in any machine.</p>
+      <p class="fine">The attack here is real, and it is not a break. It shows where the classic algorithm gives up, which is the whole reason the parameter set is the size it is.</p>
+    </div>
+    <div class="panel">
+      <div class="panel-bar">
+        <span class="mono">Kannan embedding · LLL</span>
+        <span class="mono" id="attack-status">idle</span>
+      </div>
+      <div class="attack-controls">
+        <label for="attack-n">unknowns <span class="mono" id="attack-n-value">20</span></label>
+        <input type="range" id="attack-n" min="4" max="32" step="2" value="20">
+        <button class="button" id="run-attack">Run the attack</button>
+      </div>
+      <div class="attack-result" id="attack-result" aria-live="polite">
+        <p class="mono muted">no run yet</p>
+      </div>
+      <canvas id="sweep-canvas" width="720" height="260" aria-label="Attack success against dimension"></canvas>
+      <p class="figure-note"><span class="mono">fig. 2</span> Each point is one full attack run at that dimension. Above the line the secret came back; below it the reduced basis never got close.</p>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="build">
+  <div class="section-head">
+    <p class="label">04 / Build</p>
+    <h2>What is actually in the repository.</h2>
+  </div>
+  <div class="build-grid">
+    <div class="pipeline" aria-label="How a key pair is produced">
+      <div class="node"><span class="node-k">seed d</span><span class="node-v">32 bytes</span></div>
+      <div class="arrow" aria-hidden="true"></div>
+      <div class="node"><span class="node-k">G = SHA3-512</span><span class="node-v">d ‖ k → ρ, σ</span></div>
+      <div class="arrow" aria-hidden="true"></div>
+      <div class="node"><span class="node-k">SampleNTT(ρ)</span><span class="node-v">matrix Â</span></div>
+      <div class="arrow" aria-hidden="true"></div>
+      <div class="node accent"><span class="node-k">Â ∘ ŝ + ê</span><span class="node-v">public key t̂</span></div>
+      <div class="node-sub">ŝ and ê come from CBD noise expanded from σ by SHAKE256</div>
+    </div>
+    <div class="files">
+      <table>
+        <thead><tr><th>File</th><th>Lines</th><th>What it holds</th></tr></thead>
+        <tbody id="file-table">
+          <tr><td class="mono">src/keccak.js</td><td class="mono">—</td><td>Keccak-f[1600], SHA3-256/512, SHAKE128/256</td></tr>
+          <tr><td class="mono">src/poly.js</td><td class="mono">—</td><td>NTT, noise, encoding, compression</td></tr>
+          <tr><td class="mono">src/kpke.js</td><td class="mono">—</td><td>K-PKE key generation, encryption, decryption</td></tr>
+          <tr><td class="mono">src/mlkem.js</td><td class="mono">—</td><td>ML-KEM, input checks, implicit rejection</td></tr>
+          <tr><td class="mono">src/lattice.js</td><td class="mono">—</td><td>LLL, the embedding, the attack</td></tr>
+        </tbody>
+      </table>
+      <pre class="terminal"><code>npm run kat      # 240 NIST cases
+npm run bench    # keygen, encaps, decaps
+npm run attack   # the reduction at one dimension</code></pre>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="notes">
+  <div class="section-head">
+    <p class="label">05 / Notes</p>
+    <h2>What this is, and what it is not.</h2>
+  </div>
+  <div class="notes-grid">
+    <div class="note">
+      <h3>Reference, not deployment</h3>
+      <p>This is a readable implementation meant to be studied and tested. It is not constant time: JavaScript gives no timing guarantees, and array indexing leaks through cache. For production, use a vetted library with a side-channel story.</p>
+    </div>
+    <div class="note">
+      <h3>What is verified</h3>
+      <p>All 240 ACVP cases, plus the internal invariants: the transform round trips, NTT multiplication matches schoolbook multiplication, compression is lossless in the direction the standard promises, and the key checks reject every malformed key NIST supplies.</p>
+    </div>
+    <div class="note">
+      <h3>What is measured</h3>
+      <p>Timings on this page are real, taken from your machine. The attack boundary at 24 unknowns is real too, and it is a property of LLL, not of ML-KEM. The scheme's margin comes from the dimension being far past that line.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="footer">
+  <div>
+    <span class="mono">GEODE</span>
+    <span class="muted">MIT licensed · Aditya Kulkarni</span>
+  </div>
+  <div class="footer-links">
+    <a href="https://github.com/Aditya2375/geode">github.com/Aditya2375/geode</a>
+    <a href="https://github.com/Aditya2375/geode/blob/main/docs/ARCHITECTURE.md">architecture</a>
+  </div>
+</footer>
+
+<script type="module" src="./assets/app.js"></script>
+</body>
+</html>

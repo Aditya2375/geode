@@ -1,0 +1,22 @@
+{
+  "name": "geode",
+  "version": "1.0.0",
+  "description": "ML-KEM (FIPS 203) from scratch, plus a lattice lab that measures how far the classic attack gets.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Aditya Kulkarni",
+  "engines": { "node": ">=20" },
+  "bin": { "geode": "./bin/geode.js" },
+  "exports": {
+    ".": "./src/mlkem.js",
+    "./poly": "./src/poly.js",
+    "./lattice": "./src/lattice.js",
+    "./keccak": "./src/keccak.js"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "kat": "node scripts/kat.mjs",
+    "bench": "node bin/geode.js bench",
+    "attack": "node bin/geode.js attack"
+  }
+}
