@@ -2,7 +2,7 @@
 /**
  * Command line front end.
  *
- *   geode keygen   [--param ML-KEM-1024] [--out DIR]
+ *   geode keygen   [--param ML-KEM-1024] [--out DIR] [--with-seed]
  *   geode encaps   --ek FILE [--param ...] [--out DIR]
  *   geode decaps   --dk FILE --ct FILE [--param ...]
  *   geode kat      [--quiet]
@@ -58,7 +58,8 @@ function keygen() {
   if (out) {
     console.log(write(out, 'ek.bin', ek));
     console.log(write(out, 'dk.bin', dk));
-    console.log(write(out, 'seed.bin', new Uint8Array([...seed.d, ...seed.z])));
+    // The seed regenerates the private key, so it is only written when asked for.
+    if (args.includes('--with-seed')) console.log(write(out, 'seed.bin', new Uint8Array([...seed.d, ...seed.z])));
     console.error(`${param}: ek ${ek.length} bytes, dk ${dk.length} bytes`);
   } else {
     console.log(JSON.stringify({ parameterSet: param, ek: hex(ek), dk: hex(dk) }));

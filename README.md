@@ -50,7 +50,7 @@ The rest of the suite:
 npm test
 ```
 
-runs the vector set plus the internal invariants: the transform round trips, transform multiplication matches schoolbook multiplication in the ring, compression is lossless in the direction the standard promises, byte encoding round trips at every width, the zeta table matches Appendix A, and the API refuses wrong lengths, wrong parameter sets and tampered keys.
+runs the vector set plus the internal invariants: the transform round trips, transform multiplication matches schoolbook multiplication in the ring, compression is lossless in the direction the standard promises, byte encoding round trips at every width, the zeta table matches Appendix A, and the API refuses wrong lengths, wrong parameter sets and tampered keys. A fuzz pass feeds random ciphertexts and corrupted keys through decapsulation to check it never crashes and never repeats a key.
 
 ## Use it
 
@@ -76,7 +76,7 @@ node bin/geode.js selftest
 
 ## Timings
 
-Node 22 on one laptop core, milliseconds per operation:
+Node 22, one core of the machine that ran the tests, milliseconds per operation:
 
 | parameter set | keygen | encaps | decaps |
 | --- | --- | --- | --- |
