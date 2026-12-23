@@ -483,9 +483,8 @@ function initLattice() {
 
     ctx.fillStyle = 'rgba(22,21,15,0.5)';
     ctx.font = '10px ui-monospace, monospace';
-    ctx.fillText('unknowns', pad.left + w - 44, cssHeight - 8);
     ctx.fillText('time (log)', 6, pad.top - 8);
-    for (const r of sweep) ctx.fillText(String(r.n), x(r.n) - 5, cssHeight - 18);
+    for (const r of sweep) ctx.fillText(String(r.n), x(r.n) - 5, pad.top + h + 16);
   }
 
   const startSweep = () => {
